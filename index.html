@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tabuleiro — Puxar Órgãos (Somente)</title>
+  <style>
+    :root{ --bg:#070b18; --txt:#e8eefc; }
+    *{box-sizing:border-box}
+    body{
+      margin:0; color:var(--txt);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      background:
+        radial-gradient(1200px 700px at 15% 10%, #1b2a6b 0%, var(--bg) 55%),
+        radial-gradient(900px 600px at 85% 85%, #0b5bd3 0%, rgba(0,0,0,0) 55%);
+      height:100vh; overflow:hidden;
+    }
+
+    .stage{
+      position:relative;
+      width: min(1100px, 100vw);
+      height: min(92vh, 820px);
+      margin: 0 auto;
+      border-radius:18px;
+      border:1px solid rgba(255,255,255,.10);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+      box-shadow: 0 18px 60px rgba(0,0,0,.35);
+      overflow:hidden;
+      touch-action:none;
+      --rotScale: 1;
+    }
+
+    /* ✅ MUNDO QUE GIRA (TUDO DENTRO) */
+    #world{
+      position:absolute;
+      inset:0;
+      transform-origin:center center;
+      transition: transform .28s ease;
+    }
+
+    .stage.vertical #world{
+      transform: rotate(0deg) scale(1);
+    }
+    .stage.horizontal #world{
+      transform: rotate(90deg) scale(var(--rotScale));
+    }
+
+    #stageBg{
+      position:absolute; inset:0;
+      width:100%; height:100%;
+      object-fit:cover;
+      opacity:.38;
+      filter:saturate(1.08) contrast(1.05);
+      pointer-events:none;
+      z-index:0;
+    }
+
+    .bodyBase{
+      position:absolute;
+      top:50%; left:50%;
+      transform:translate(-50%,-50%);
+      height:100%;
+      max-height:100%;
+      object-fit:contain;
+      z-index:1;
+      pointer-events:none;
+      opacity: .98;
+      filter: drop-shadow(0 20px 55px rgba(0,0,0,.55));
+    }
+
+    /* ✅ órgãos clicáveis */
+    .org{
+      position:absolute;
+      transform: translate(-50%,-50%);
+      z-index:10;
+      user-select:none;
+      -webkit-user-drag:none;
+      touch-action:none;
+      cursor: grab;
+      filter: drop-shadow(0 12px 22px rgba(0,0,0,.35));
+      pointer-events:auto;
+    }
+    .org:active{ cursor: grabbing; }
+
+    /* ✅ overlay NÃO bloqueia clique */
+    .overlaySvg{
+      position:absolute; inset:0;
+      z-index:20;
+      pointer-events:none;
+    }
+
+    #trayHold, #tray2Hold{
+      position:absolute;
+      top: 22px;
+      width: 170px;
+      height: 80px;
+      z-index: 30;
+      pointer-events:none;
+      display:none;
+      place-items:center;
+    }
+    #trayHold{ right: 22px; }
+    #tray2Hold{ left: 22px; }
+    #trayHold img, #tray2Hold img{
+      height: 66px;
+      max-width: 160px;
+      object-fit: contain;
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,.35));
+    }
+
+    #dragGhost{
+      position:absolute;
+      z-index:25;
+      pointer-events:none;
+      display:none;
+      transform: translate(-50%,-50%);
+      filter: drop-shadow(0 18px 35px rgba(0,0,0,.35));
+    }
+    #dragGhost img{
+      height: 80px;
+      max-width: 180px;
+      object-fit: contain;
+    }
+
+    .hint{
+      position:absolute; left:50%; bottom:10px;
+      transform:translateX(-50%);
+      font-weight:800;
+      font-size:12px;
+      padding:8px 10px;
+      border-radius:999px;
+      background: rgba(0,0,0,.35);
+      border:1px solid rgba(255,255,255,.10);
+      z-index:40;
+      pointer-events:none;
+      opacity:.9;
+      white-space:nowrap;
+    }
+
+    .btnRotate{
+      position:absolute;
+      bottom:10px;
+      right:10px;
+      z-index:45;
+      padding:9px 12px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.45);
+      color: var(--txt);
+      font-weight:900;
+      font-size:12px;
+      cursor:pointer;
+      user-select:none;
+    }
+    .btnRotate:active{ transform: translateY(1px); }
+  </style>
+</head>
+
+<body>
+  <section class="stage vertical" id="stage">
+
+    <div id="world">
+      <img id="stageBg" src="bg-hospital-topdown-ludico.png" alt="" aria-hidden="true">
+
+      <div id="trayHold" aria-hidden="true"></div>
+      <div id="tray2Hold" aria-hidden="true"></div>
+
+      <img src="corpo_medio.png" class="bodyBase" alt="Corpo" aria-hidden="true">
+
+      <!-- ÓRGÃOS -->
+      <img class="org" data-org="medula_espinhal" src="medula_espinhal.png"  alt="Medula"   style="top:45%;left:50%;height:62%;">
+      <img class="org" data-org="traqueia"        src="traqueia.png"         alt="Traqueia" style="top:29%;left:50%;height:15%;">
+      <img class="org" data-org="esofago"         src="esofago.png"          alt="Esôfago"  style="top:39%;left:49%;height:20%;">
+      <img class="org" data-org="pulmoes"         src="pulmoes.png"          alt="Pulmões"  style="top:35%;left:50%;height:45%;">
+      <img class="org" data-org="coracao"         src="coracao.png"          alt="Coração"  style="top:36%;left:52%;height:17%;">
+      <img class="org" data-org="figado"          src="figado.png"           alt="Fígado"   style="top:47%;left:47%;height:13%;">
+      <img class="org" data-org="estomago"        src="estomago.png"         alt="Estômago" style="top:49%;left:53%;height:17%;">
+      <img class="org" data-org="pancreas"        src="pancreas.png"         alt="Pâncreas" style="top:50%;left:54%;height:8%;">
+      <img class="org" data-org="rins"            src="rins.png"             alt="Rins"     style="top:55%;left:50%;height:10%;">
+      <img class="org" data-org="intestino_delgado" src="intestino_delgado.png" alt="Int. Delgado" style="top:60%;left:50%;height:12%;">
+      <img class="org" data-org="intestino_grosso"  src="intestino_grosso.png"  alt="Int. Grosso"  style="top:61%;left:50%;height:22%;">
+      <img class="org" data-org="bexiga"          src="bexiga.png"           alt="Bexiga"   style="top:68%;left:50%;height:10%;">
+      <img class="org" data-org="cerebro"         src="cerebro.png"          alt="Cérebro"  style="top:4%; left:50%;height:12%; transform: translateX(-50%);">
+
+      <!-- OVERLAY SÓ VISUAL (bandejas + pinça), NÃO pega clique -->
+      <svg class="overlaySvg" viewBox="0 0 900 660" id="overlay">
+        <defs>
+          <linearGradient id="metalShine" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="rgba(255,255,255,0)" />
+            <stop offset="0.35" stop-color="rgba(255,255,255,0.18)" />
+            <stop offset="0.5" stop-color="rgba(255,255,255,0.45)" />
+            <stop offset="0.65" stop-color="rgba(255,255,255,0.18)" />
+            <stop offset="1" stop-color="rgba(255,255,255,0)" />
+            <animateTransform attributeName="gradientTransform" type="translate"
+              from="-1 0" to="1 0" dur="2.2s" repeatCount="indefinite" />
+          </linearGradient>
+          <clipPath id="trayClip"><rect x="720" y="2" width="190" height="120" rx="18" ry="18"></rect></clipPath>
+          <clipPath id="tray2Clip"><rect x="6" y="2" width="220" height="130" rx="18" ry="18"></rect></clipPath>
+        </defs>
+
+        <g id="trayGroup">
+          <image id="tray" href="bandeja-medica.png" x="710" y="2" width="190" height="120" preserveAspectRatio="xMidYMid meet" />
+          <rect x="720" y="2" width="190" height="120" clip-path="url(#trayClip)"
+                fill="url(#metalShine)" opacity="0.85" style="mix-blend-mode: screen;" />
+        </g>
+
+        <g id="tray2Group">
+          <image id="tray2" href="bandeja-medica.png" x="6" y="2" width="220" height="130" preserveAspectRatio="xMidYMid meet" opacity="0.90" />
+          <rect x="6" y="2" width="220" height="130" clip-path="url(#tray2Clip)"
+                fill="url(#metalShine)" opacity="0.75" style="mix-blend-mode: screen;" />
+        </g>
+
+        <image id="tweezer" href="pinca-medica.png" x="0" y="0" width="140" height="210" opacity="0" />
+      </svg>
+
+      <div id="dragGhost"><img id="dragGhostImg" alt=""></div>
+      <div class="hint">Clique/segure no órgão → arraste → solte em uma bandeja</div>
+    </div>
+
+    <button class="btnRotate" id="btnRotate" type="button">Girar tabuleiro</button>
+  </section>
+
+<script>
+(() => {
+  const stage   = document.getElementById("stage");
+  const world   = document.getElementById("world");
+  const overlay = document.getElementById("overlay");
+  const tweezer = document.getElementById("tweezer");
+
+  const trayHold  = document.getElementById("trayHold");
+  const tray2Hold = document.getElementById("tray2Hold");
+
+  const ghost    = document.getElementById("dragGhost");
+  const ghostImg = document.getElementById("dragGhostImg");
+
+  const btnRotate = document.getElementById("btnRotate");
+  const organEls = Array.from(document.querySelectorAll(".org"));
+
+  // ✅ guarda "casa" de cada órgão (posição original no corpo)
+  organEls.forEach(el=>{
+    el.dataset.homeTop = el.style.top || "";
+    el.dataset.homeLeft = el.style.left || "";
+    el.dataset.homeTransform = el.style.transform || "";
+  });
+
+  // áreas de drop (coord do SVG 900x660)
+  const DROP_RIGHT = { x: 710, y: 2, w: 190, h: 120 };
+  const DROP_LEFT  = { x: 6,   y: 2, w: 220, h: 130 };
+
+  let dragging = false;
+  let activeEl = null;
+
+  // ✅ orientação (vertical/horizontal) e escala para caber
+  let ORIENT = "vertical"; // "vertical" | "horizontal"
+  function updateRotScale(){
+    const r = stage.getBoundingClientRect();
+    const w = r.width, h = r.height;
+    if(w <= 0 || h <= 0) return;
+    const ratio = w / h;
+    const scale = Math.min(ratio, 1/ratio); // <= 1
+    stage.style.setProperty("--rotScale", String(scale));
+  }
+  function setOrient(m){
+    ORIENT = m;
+    stage.classList.toggle("horizontal", m === "horizontal");
+    stage.classList.toggle("vertical", m === "vertical");
+    updateRotScale();
+  }
+  btnRotate.addEventListener("click", ()=>{
+    setOrient(ORIENT === "vertical" ? "horizontal" : "vertical");
+  });
+  window.addEventListener("resize", updateRotScale);
+  updateRotScale();
+
+  // ✅ converte ponteiro (client) para coordenadas "do mundo" (antes da rotação)
+  function clientToWorldPx(clientX, clientY){
+    const r = stage.getBoundingClientRect();
+    const w = r.width, h = r.height;
+
+    // coords dentro do stage
+    const sx = clientX - r.left;
+    const sy = clientY - r.top;
+
+    // centro
+    let dx = sx - w/2;
+    let dy = sy - h/2;
+
+    if(ORIENT === "horizontal"){
+      const scale = parseFloat(getComputedStyle(stage).getPropertyValue("--rotScale")) || 1;
+
+      // desfaz a rotação visual (+90) => aplica -90
+      const rx = dy;
+      const ry = -dx;
+
+      dx = rx / scale;
+      dy = ry / scale;
+    }
+
+    return {
+      x: dx + w/2,
+      y: dy + h/2,
+      w, h
+    };
+  }
+
+  // ✅ essa parte do SVG (drop + pinça) continua correta mesmo girando (porque o CTM muda com o CSS)
+  function clientToSvg(clientX, clientY){
+    const pt = overlay.createSVGPoint();
+    pt.x = clientX; pt.y = clientY;
+    const ctm = overlay.getScreenCTM();
+    if(!ctm) return {x:0,y:0};
+    const p = pt.matrixTransform(ctm.inverse());
+    return { x:p.x, y:p.y };
+  }
+
+  function setTweezer(svgX, svgY, show=true){
+    const x = svgX - 25;
+    const y = svgY - 35;
+    tweezer.setAttribute("x", x);
+    tweezer.setAttribute("y", y);
+    tweezer.setAttribute("opacity", show ? "1" : "0");
+  }
+
+  function setGhost(clientX, clientY){
+    const p = clientToWorldPx(clientX, clientY);
+    ghost.style.left = p.x + "px";
+    ghost.style.top  = p.y + "px";
+  }
+
+  function inRect(p, r){
+    return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+  }
+
+  function showHold(side, imgSrc){
+    const box = (side === "right") ? trayHold : tray2Hold;
+    box.innerHTML = `<img src="${imgSrc}" alt="">`;
+    box.style.display = "grid";
+    setTimeout(()=>{ box.style.display = "none"; box.innerHTML=""; }, 550);
+  }
+
+  function onMove(e){
+    if(!dragging) return;
+    const p = clientToSvg(e.clientX, e.clientY);
+    setTweezer(p.x, p.y, true);
+    setGhost(e.clientX, e.clientY);
+  }
+
+  function onUp(e){
+    if(!dragging || !activeEl) return;
+
+    const pSvg = clientToSvg(e.clientX, e.clientY);
+    const src = activeEl.getAttribute("src");
+
+    if(inRect(pSvg, DROP_RIGHT)) {
+      showHold("right", src);
+
+      // ✅ entregou: volta para o corpo (posição original)
+      activeEl.style.top = activeEl.dataset.homeTop;
+      activeEl.style.left = activeEl.dataset.homeLeft;
+      activeEl.style.transform = activeEl.dataset.homeTransform;
+      activeEl.style.visibility = "visible";
+    }
+    else if(inRect(pSvg, DROP_LEFT)) {
+      showHold("left", src);
+
+      // ✅ entregou: volta para o corpo (posição original)
+      activeEl.style.top = activeEl.dataset.homeTop;
+      activeEl.style.left = activeEl.dataset.homeLeft;
+      activeEl.style.transform = activeEl.dataset.homeTransform;
+      activeEl.style.visibility = "visible";
+    }
+    else {
+      // ✅ fora da bandeja: estaciona exatamente onde soltou (mesmo girado)
+      const p = clientToWorldPx(e.clientX, e.clientY);
+      const cx = Math.max(0, Math.min(1, p.x / p.w));
+      const cy = Math.max(0, Math.min(1, p.y / p.h));
+      activeEl.style.left = (cx * 100) + "%";
+      activeEl.style.top  = (cy * 100) + "%";
+      activeEl.style.transform = activeEl.dataset.homeTransform;
+      activeEl.style.visibility = "visible";
+    }
+
+    ghost.style.display = "none";
+    setTweezer(0,0,false);
+
+    dragging = false;
+    activeEl = null;
+
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onUp);
+  }
+
+  function startDrag(e, el){
+    e.preventDefault();
+    dragging = true;
+    activeEl = el;
+
+    ghostImg.src = el.getAttribute("src");
+    ghost.style.display = "block";
+
+    el.style.visibility = "hidden";
+
+    window.addEventListener("pointermove", onMove, {passive:false});
+    window.addEventListener("pointerup", onUp, {passive:false});
+    window.addEventListener("pointercancel", onUp, {passive:false});
+
+    onMove(e);
+  }
+
+  organEls.forEach(el=>{
+    el.addEventListener("pointerdown", (e)=>startDrag(e, el));
+  });
+})();
+</script>
+</body>
+</html>
